@@ -1,15 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { getTermsContent, saveTermsContent, resetTermsContent, DEFAULT_TERMS, type TermsContent } from "@/lib/terms-content";
+import { useState } from "react";
+import { useTermsContent, saveTermsContent, resetTermsContent, type TermsContent } from "@/lib/terms-content";
 
 export default function KetentuanAdminPage() {
-  const [content, setContent] = useState<TermsContent>(DEFAULT_TERMS);
+  const storedContent = useTermsContent();
+  const [draft, setDraft] = useState<TermsContent | null>(null);
+  const content = draft ?? storedContent;
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    setContent(getTermsContent());
-  }, []);
+  function setContent(update: (current: TermsContent) => TermsContent) {
+    setSaved(false);
+    setDraft((current) => update(current ?? storedContent));
+  }
 
   function handleSave() {
     saveTermsContent(content);
@@ -20,7 +23,8 @@ export default function KetentuanAdminPage() {
   function handleReset() {
     if (!confirm("Reset ke konten default? Semua perubahan akan hilang.")) return;
     resetTermsContent();
-    setContent(DEFAULT_TERMS);
+    setDraft(null);
+    setSaved(false);
   }
 
   function updateIntro(value: string) {
@@ -69,6 +73,25 @@ export default function KetentuanAdminPage() {
     });
   }
 
+  function removeSection(sectionIdx: number) {
+    const title = content.sections[sectionIdx].title.trim() || `Pasal ${sectionIdx + 1}`;
+    if (!window.confirm(`Hapus “${title}” beserta seluruh isinya dari draf?`)) return;
+    setContent((c) => ({ ...c, sections: c.sections.filter((_, index) => index !== sectionIdx) }));
+  }
+
+  function addSection() {
+    setContent((c) => {
+      const lastNumber = c.sections.reduce((highest, section) => {
+        const number = Number(section.title.match(/^\s*Pasal\s+(\d+)\b/i)?.[1]);
+        return Number.isSafeInteger(number) ? Math.max(highest, number) : highest;
+      }, c.sections.length);
+      return {
+        ...c,
+        sections: [...c.sections, { title: `Pasal ${lastNumber + 1}`, items: [""] }],
+      };
+    });
+  }
+
   return (
     <div className="max-w-3xl space-y-6">
       {/* Header */}
@@ -76,7 +99,7 @@ export default function KetentuanAdminPage() {
         <div>
           <h1 className="text-xl font-bold text-[#131b2e]">Syarat &amp; Ketentuan</h1>
           <p className="text-sm text-[#424750] mt-0.5">
-            Konten disimpan di browser (localStorage). Perubahan langsung berlaku di halaman pemesanan &amp; kebijakan privasi.
+            Perubahan disimpan di browser ini dan ditampilkan pada Syarat &amp; Ketentuan pemesanan.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -110,11 +133,22 @@ export default function KetentuanAdminPage() {
       {/* Pasal-pasal */}
       {content.sections.map((section, si) => (
         <section key={si} className="rounded-xl border border-[#e2e7ff] bg-white p-5 space-y-3">
-          <input
-            className="w-full rounded-lg border border-[#e2e7ff] bg-[#f2f3ff] px-3 py-2 text-sm font-semibold text-[#003466] focus:outline-none focus:ring-2 focus:ring-[#003466]/20"
-            value={section.title}
-            onChange={(e) => updateSectionTitle(si, e.target.value)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label={`Judul pasal ${si + 1}`}
+              className="min-w-0 flex-1 rounded-lg border border-[#e2e7ff] bg-[#f2f3ff] px-3 py-2 text-sm font-semibold text-[#003466] focus:outline-none focus:ring-2 focus:ring-[#003466]/20"
+              value={section.title}
+              onChange={(e) => updateSectionTitle(si, e.target.value)}
+            />
+            <button
+              type="button"
+              aria-label={`Hapus pasal: ${section.title.trim() || si + 1}`}
+              onClick={() => removeSection(si)}
+              className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+            >
+              Hapus pasal
+            </button>
+          </div>
           <div className="space-y-2">
             {section.items.map((item, ii) => (
               <div key={ii} className="flex gap-2 items-start">
@@ -144,6 +178,15 @@ export default function KetentuanAdminPage() {
           </button>
         </section>
       ))}
+
+      <button
+        type="button"
+        onClick={addSection}
+        className="flex items-center gap-1 rounded-lg border border-[#e2e7ff] bg-white px-4 py-2 text-sm font-semibold text-[#003466] hover:bg-[#f2f3ff]"
+      >
+        <span aria-hidden="true" className="material-symbols-outlined text-base">add</span>
+        Tambah pasal
+      </button>
 
       {/* Penutup / Pernyataan Persetujuan */}
       <section className="rounded-xl border border-[#e2e7ff] bg-white p-5 space-y-2">

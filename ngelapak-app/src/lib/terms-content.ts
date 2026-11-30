@@ -1,5 +1,7 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+
 /**
  * Konten Syarat & Ketentuan Ngelapak.
  * Bisa dioverride dari localStorage oleh admin melalui halaman /admin/ketentuan.
@@ -107,13 +109,27 @@ export const DEFAULT_TERMS: TermsContent = {
 
 const STORAGE_KEY = "ngelapak_terms_content";
 
-/** Membaca konten dari localStorage jika tersedia, fallback ke default. */
-export function getTermsContent(): TermsContent {
-  if (typeof window === "undefined") return DEFAULT_TERMS;
+function getStoredTerms() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_TERMS;
-    return JSON.parse(raw) as TermsContent;
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function subscribeToTerms(onChange: () => void) {
+  function handleStorage(event: StorageEvent) {
+    if (event.key === STORAGE_KEY || event.key === null) onChange();
+  }
+  window.addEventListener("storage", handleStorage);
+  return () => window.removeEventListener("storage", handleStorage);
+}
+
+export function useTermsContent(): TermsContent {
+  const raw = useSyncExternalStore(subscribeToTerms, getStoredTerms, () => null);
+  if (!raw) return DEFAULT_TERMS;
+  try {
+    return (JSON.parse(raw) as TermsContent | null) ?? DEFAULT_TERMS;
   } catch {
     return DEFAULT_TERMS;
   }
@@ -128,4 +144,5 @@ export function saveTermsContent(content: TermsContent) {
 /** Mereset konten ke default. */
 export function resetTermsContent() {
   localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
 }

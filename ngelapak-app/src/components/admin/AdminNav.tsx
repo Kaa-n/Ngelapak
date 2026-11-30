@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
-import { LayoutDashboard, Menu, ReceiptText, Store, Undo2, FileText } from "lucide-react";
+import { FileText, LayoutDashboard, Menu, ReceiptText, Store, Undo2 } from "lucide-react";
 
 const pages = [
   { segment: null, label: "Dasbor", icon: LayoutDashboard },

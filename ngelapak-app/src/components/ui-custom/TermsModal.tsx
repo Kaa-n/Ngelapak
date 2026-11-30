@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { getTermsContent, type TermsContent } from "@/lib/terms-content";
+import { useTermsContent, type TermsContent } from "@/lib/terms-content";
 
 /** Konten utama Syarat & Ketentuan — dapat dipakai di modal maupun halaman penuh. */
 export function TermsBody({ content, compact = false }: { content: TermsContent; compact?: boolean }) {
@@ -13,8 +12,8 @@ export function TermsBody({ content, compact = false }: { content: TermsContent;
         <p>{content.intro}</p>
       </div>
 
-      {content.sections.map((section) => (
-        <section key={section.title}>
+      {content.sections.map((section, index) => (
+        <section key={index}>
           <h3 className="font-bold text-[#131b2e] text-sm mb-2">{section.title}</h3>
           <div className="space-y-2">
             {section.items.map((item, i) => (
@@ -45,16 +44,9 @@ interface TermsModalProps {
 
 /** Modal Syarat & Ketentuan — minimizable, dapat dipindahkan ke komponen mana saja. */
 export default function TermsModal({ open, minimized, onClose, onMinimize, onRestore }: TermsModalProps) {
-  const [content, setContent] = useState<TermsContent | null>(null);
+  const content = useTermsContent();
 
-  useEffect(() => {
-    setContent(getTermsContent());
-    const handler = () => setContent(getTermsContent());
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
-  }, []);
-
-  if (!open || !content) return null;
+  if (!open) return null;
 
   return (
     <>

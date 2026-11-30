@@ -1,19 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { getTermsContent, type TermsContent } from "@/lib/terms-content";
+import { useTermsContent } from "@/lib/terms-content";
 import { TermsBody } from "@/components/ui-custom/TermsModal";
 import Link from "next/link";
 
-export default function KebijakanPrivasiPage() {
-  const [content, setContent] = useState<TermsContent | null>(null);
-
-  useEffect(() => {
-    setContent(getTermsContent());
-    const handler = () => setContent(getTermsContent());
-    window.addEventListener("storage", handler);
-    return () => window.removeEventListener("storage", handler);
-  }, []);
+export default function SyaratKetentuanPage() {
+  const content = useTermsContent();
 
   return (
     <div className="min-h-screen bg-[#faf8ff]">
@@ -37,15 +29,7 @@ export default function KebijakanPrivasiPage() {
         </div>
 
         {/* Konten */}
-        {content ? (
-          <TermsBody content={content} />
-        ) : (
-          <div className="animate-pulse space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-4 bg-[#e2e7ff] rounded w-full" />
-            ))}
-          </div>
-        )}
+        <TermsBody content={content} />
       </div>
     </div>
   );
