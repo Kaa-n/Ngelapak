@@ -1,10 +1,10 @@
 "use client";
 
-import TermsModal from "@/components/ui-custom/TermsModal";
 import React, { useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import type { JadwalOperasionalItem, Review, Spot } from "@/lib/mock-data";
 import dynamic from "next/dynamic";
 import { formatRupiah, formatDate } from "@/lib/mock-data";
+import TermsModal from "@/components/ui-custom/TermsModal";
 import type { ToastMessage, DemoUser } from "@/lib/types";
 import type { SupabaseProfile } from "@/lib/supabase/auth";
 import BookingDateFields from "@/components/booking/BookingDateFields";
@@ -563,11 +563,10 @@ export default function DetailSpotView({
                         key={dotIdx}
                         type="button"
                         onClick={() => setActiveImageIdx(dotIdx)}
-                        className={`h-2 rounded-full transition-all cursor-pointer ${
-                          dotIdx === activeImageIdx
-                            ? "w-6 bg-white shadow-sm"
-                            : "w-2 bg-white/50 hover:bg-white/80"
-                        }`}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${dotIdx === activeImageIdx
+                          ? "w-6 bg-white shadow-sm"
+                          : "w-2 bg-white/50 hover:bg-white/80"
+                          }`}
                         aria-label={`Lihat foto ${dotIdx + 1}`}
                       />
                     ))}
@@ -703,8 +702,8 @@ export default function DetailSpotView({
                           <p className="text-[11px] text-[#855300]">
                             Cleaning area sampai {formatDate(shiftRentalDate(item.endDate, CLEANING_DAYS))}
                           </p>
-                          <a href={`/katalog/${encodeURIComponent(spot.kode)}`} className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#003466] hover:underline">
-                            <span className="material-symbols-outlined text-[13px]">description</span>
+                          <a href={`/?produk=${encodeURIComponent(spot.kode)}`} className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#003466] underline">
+
                             Lihat deskripsi produk
                           </a>
                         </div>
@@ -741,6 +740,10 @@ export default function DetailSpotView({
                           <p className="text-[11px] text-[#855300]">
                             Cleaning area sampai {formatDate(shiftRentalDate(item.endDate, CLEANING_DAYS))}
                           </p>
+                          <a href={`/?produk=${encodeURIComponent(spot.kode)}`} className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#003466] underline">
+
+                            Lihat deskripsi produk
+                          </a>
                         </div>
                         <span className="bg-[#eaedff] text-[#003466] text-[11px] px-2.5 py-1 rounded-full border border-[#003466]/20">
                           {"statusVerifikasi" in item && item.statusVerifikasi === "menunggu" ? "Menunggu Verifikasi" : "Tervalidasi"}
@@ -793,9 +796,8 @@ export default function DetailSpotView({
                         {[1, 2, 3, 4, 5].map((star) => (
                           <span
                             key={star}
-                            className={`material-symbols-outlined text-[14px] ${
-                              star <= ulasan.rating ? "text-amber-400 fill-1" : "text-[#d1d7e8]"
-                            }`}
+                            className={`material-symbols-outlined text-[14px] ${star <= ulasan.rating ? "text-amber-400 fill-1" : "text-[#d1d7e8]"
+                              }`}
                             style={{ fontVariationSettings: star <= ulasan.rating ? "'FILL' 1" : "'FILL' 0" }}
                           >
                             star
@@ -1023,6 +1025,7 @@ export default function DetailSpotView({
                     </div>
                   </div>
 
+                  {/* Modal Syarat & Ketentuan — minimizable */}
                   <TermsModal
                     open={showTerms}
                     minimized={termsMinimized}
