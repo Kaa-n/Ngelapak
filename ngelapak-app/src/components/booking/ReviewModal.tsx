@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Booking, Review } from "@/lib/mock-data";
-import { saveDemoReview } from "@/lib/demo-store";
+import { isBookingReviewable } from "@/lib/booking-review";
+import { saveDemoReview, today } from "@/lib/demo-store";
 import { saveSupabaseReview } from "@/lib/supabase/reviews";
 
 interface ReviewModalProps {
@@ -30,31 +31,31 @@ export default function ReviewModal({
   onSubmitSuccess,
   useSupabase = false,
 }: ReviewModalProps) {
-  const [rating, setRating] = useState<number>(5);
+  const [rating, setRating] = useState<number>(existingReview?.rating || 5);
   const [hoverRating, setHoverRating] = useState<number>(0);
-  const [komentar, setKomentar] = useState("");
+  const [komentar, setKomentar] = useState(existingReview?.komentar || "");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  useEffect(() => {
-    if (existingReview) {
-      setRating(existingReview.rating || 5);
-      setKomentar(existingReview.komentar || "");
-    } else {
-      setRating(5);
-      setKomentar("");
-    }
-    setErrorMessage("");
-    setHoverRating(0);
-  }, [existingReview, isOpen]);
-
-  if (!isOpen || !booking) return null;
+  if (!isOpen || !booking || !isBookingReviewable(booking, today())) return null;
 
   const currentDisplayRating = hoverRating || rating;
+
+  function closeModal() {
+    setRating(existingReview?.rating || 5);
+    setKomentar(existingReview?.komentar || "");
+    setErrorMessage("");
+    setHoverRating(0);
+    onClose();
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!booking) return;
+    if (!isBookingReviewable(booking, today())) {
+      setErrorMessage("Ulasan hanya dapat diberikan untuk pesanan yang telah selesai.");
+      return;
+    }
 
     if (rating < 1 || rating > 5) {
       setErrorMessage("Silakan pilih rating bintang 1 hingga 5.");
@@ -88,7 +89,7 @@ export default function ReviewModal({
       }
 
       onSubmitSuccess(saved);
-      onClose();
+      closeModal();
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Gagal menyimpan ulasan. Silakan coba lagi."
@@ -121,7 +122,7 @@ export default function ReviewModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeModal}
             className="text-[#737781] hover:text-[#131b2e] p-1.5 rounded-lg hover:bg-[#e2e7ff] transition-colors"
             aria-label="Tutup modal ulasan"
           >

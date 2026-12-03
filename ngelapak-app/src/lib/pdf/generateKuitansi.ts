@@ -73,6 +73,11 @@ export async function generateKuitansiPdf(
   const fontSerifItalic = await pdf.embedFont(StandardFonts.TimesRomanItalic);
   const fontSans = await pdf.embedFont(StandardFonts.Helvetica);
   const fontSansBold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const logoResponse = await fetch("/udayana-logo.png");
+  if (!logoResponse.ok) {
+    throw new Error("Logo Universitas Udayana tidak dapat dimuat.");
+  }
+  const logoImage = await pdf.embedPng(await logoResponse.arrayBuffer());
 
   // Palet Warna Resmi Universitas Udayana
   const cNavy = rgb(0.0, 0.204, 0.4); // #003466
@@ -148,28 +153,11 @@ export async function generateKuitansiPdf(
   let y = pageHeight - 44;
 
   const emblemSize = 44;
-  page.drawRectangle({
-    x: marginX,
-    y: y - emblemSize + 4,
-    width: emblemSize,
-    height: emblemSize,
-    color: cNavy,
-  });
-  page.drawRectangle({
-    x: marginX + 2.5,
-    y: y - emblemSize + 6.5,
-    width: emblemSize - 5,
-    height: emblemSize - 5,
-    borderColor: rgb(0.75, 0.83, 0.95),
-    borderWidth: 0.7,
-  });
-  drawText("UNUD", {
-    x: marginX + emblemSize / 2,
-    y: y - 22,
-    size: 11.5,
-    font: fontSansBold,
-    color: cWhite,
-    align: "center",
+  const logoDimensions = logoImage.scaleToFit(emblemSize, emblemSize);
+  page.drawImage(logoImage, {
+    x: marginX + (emblemSize - logoDimensions.width) / 2,
+    y: y - emblemSize + 4 + (emblemSize - logoDimensions.height) / 2,
+    ...logoDimensions,
   });
 
   const headerCenterX = marginX + emblemSize + (contentWidth - emblemSize) / 2;
@@ -255,8 +243,8 @@ export async function generateKuitansiPdf(
     y,
     width: badgeW,
     height: badgeH,
-    color: cEmeraldBg,
-    borderColor: cEmeraldBorder,
+    color: cWhite,
+    borderColor: cWhite,
     borderWidth: 1,
   });
   drawText("STATUS: LUNAS TERVERIFIKASI", {
@@ -279,7 +267,7 @@ export async function generateKuitansiPdf(
     width: contentWidth,
     height: noticeH,
     color: cSurface,
-    borderColor: cBorder,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   drawText(
@@ -318,7 +306,7 @@ export async function generateKuitansiPdf(
     width: colW,
     height: cardH,
     color: cWhite,
-    borderColor: cBorder,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   page.drawRectangle({
@@ -372,7 +360,7 @@ export async function generateKuitansiPdf(
     width: colW,
     height: cardH,
     color: cWhite,
-    borderColor: cBorder,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   page.drawRectangle({
@@ -439,8 +427,8 @@ export async function generateKuitansiPdf(
       y: y - payRowH,
       width: contentWidth,
       height: payRowH,
-      color: idx % 2 === 0 ? cWhite : cSurface,
-      borderColor: cBorder,
+      color: cWhite,
+      borderColor: cWhite,
       borderWidth: 0.5,
     });
     drawText(lbl, {
@@ -510,7 +498,7 @@ export async function generateKuitansiPdf(
     width: sigW,
     height: sigH,
     color: cWhite,
-    borderColor: cBorder,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   drawText("Penyewa / Penyetor,", {
@@ -568,8 +556,8 @@ export async function generateKuitansiPdf(
     y: y - sigH,
     width: sigW,
     height: sigH,
-    color: cSurface,
-    borderColor: cBorder,
+    color: cWhite,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   drawText("Hormat Kami,", {
@@ -600,7 +588,7 @@ export async function generateKuitansiPdf(
     width: stampW,
     height: stampH,
     color: rgb(0.92, 0.95, 1.0),
-    borderColor: cNavy,
+    borderColor: cWhite,
     borderWidth: 0.9,
   });
   drawText("TERVERIFIKASI DIGITAL - BIRO ASET UNUD", {
