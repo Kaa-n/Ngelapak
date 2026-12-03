@@ -692,6 +692,7 @@ export default function DetailPesananView({
         lat: spotLat,
         lng: spotLng,
         validationUrl: `${window.location.origin}/validasi/${encodeURIComponent(currentBooking.id)}`,
+        logoUrl: `${window.location.origin}/udayana-logo.png`,
       });
       const url = URL.createObjectURL(
         new Blob([new Uint8Array(pdf)], { type: "application/pdf" })

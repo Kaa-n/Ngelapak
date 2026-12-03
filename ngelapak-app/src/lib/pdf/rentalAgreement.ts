@@ -33,6 +33,7 @@ export interface AgreementData {
   lat?: number;
   lng?: number;
   validationUrl?: string;
+  logoUrl?: string;
 }
 
 export function cleanWinAnsi(text: string | null | undefined): string {
@@ -284,6 +285,7 @@ export async function rentalAgreementPdf(
   const cEmeraldText = rgb(0.03, 0.45, 0.28);
   const cWhite = rgb(1, 1, 1);
 
+
   const formattedAmount = cleanWinAnsi(
     "Rp " + Number(order.amount || 0).toLocaleString("id-ID").replace(/\s/g, "")
   );
@@ -309,6 +311,12 @@ export async function rentalAgreementPdf(
     typeof window !== "undefined" && window.location.origin
       ? window.location.origin
       : "https://ngelapak.vercel.app";
+  const logoUrl = order.logoUrl || `${origin}/udayana-logo.png`;
+  const logoResponse = await fetch(logoUrl);
+  if (!logoResponse.ok) {
+    throw new Error("Logo Universitas Udayana tidak dapat dimuat.");
+  }
+  const logoImage = await pdf.embedPng(await logoResponse.arrayBuffer());
   const validationUrl =
     order.validationUrl || `${origin}/validasi/${encodeURIComponent(order.id)}`;
 
@@ -479,28 +487,11 @@ export async function rentalAgreementPdf(
 
   // --- KOP SURAT RESMI ---
   const emblemSize = 44;
-  p1.drawRectangle({
-    x: marginX,
-    y: y - emblemSize + 4,
-    width: emblemSize,
-    height: emblemSize,
-    color: cNavy,
-  });
-  p1.drawRectangle({
-    x: marginX + 2.5,
-    y: y - emblemSize + 6.5,
-    width: emblemSize - 5,
-    height: emblemSize - 5,
-    borderColor: rgb(0.75, 0.83, 0.95),
-    borderWidth: 0.7,
-  });
-  drawText(p1, "UNUD", {
-    x: marginX + emblemSize / 2,
-    y: y - 22,
-    size: 11.5,
-    font: fontSansBold,
-    color: cWhite,
-    align: "center",
+  const logoDimensions = logoImage.scaleToFit(emblemSize, emblemSize);
+  p1.drawImage(logoImage, {
+    x: marginX + (emblemSize - logoDimensions.width) / 2,
+    y: y - emblemSize + 4 + (emblemSize - logoDimensions.height) / 2,
+    ...logoDimensions,
   });
 
   const headerCenterX = marginX + emblemSize + (contentWidth - emblemSize) / 2;
@@ -605,8 +596,8 @@ export async function rentalAgreementPdf(
     y: y - partyBoxH,
     width: partyColW,
     height: partyBoxH,
-    color: cSurface,
-    borderColor: cBorder,
+    color: cWhite,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   drawText(p1, "I. PIHAK PERTAMA (PENGELOLA ASET)", {
@@ -655,8 +646,8 @@ export async function rentalAgreementPdf(
     y: y - partyBoxH,
     width: partyColW,
     height: partyBoxH,
-    color: cSurface,
-    borderColor: cBorder,
+    color: cWhite,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
   drawText(p1, "II. PIHAK KEDUA (PENYEWA STAN)", {
@@ -676,7 +667,7 @@ export async function rentalAgreementPdf(
   const p2Items = [
     ["Nama", order.tenant || "-"],
     ["NIM / ID", order.nim || "Civitas Udayana"],
-    ["Unit / Fak.", order.fakultas || "Universitas Udayana"],
+    ["Instansi", order.fakultas || "Universitas Udayana"],
     ["No. WA", order.telepon || "-"],
     [
       "Nama Stan",
@@ -753,8 +744,8 @@ export async function rentalAgreementPdf(
       y: rowBottom,
       width: contentWidth,
       height: rowH,
-      color: idx % 2 === 0 ? cWhite : cSurface,
-      borderColor: cBorder,
+      color: cWhite,
+      borderColor: cWhite,
       borderWidth: 0.4,
     });
     drawText(p1, label, {
@@ -834,8 +825,8 @@ export async function rentalAgreementPdf(
     y: y - guideH,
     width: contentWidth,
     height: guideH,
-    color: cSurface,
-    borderColor: cBorder,
+    color: cWhite,
+    borderColor: cWhite,
     borderWidth: 0.8,
   });
 
@@ -998,7 +989,7 @@ export async function rentalAgreementPdf(
     width: contentWidth,
     height: receiptH,
     color: cEmeraldBg,
-    borderColor: cEmeraldBorder,
+    borderColor: cWhite,
     borderWidth: 0.9,
   });
 
@@ -1129,8 +1120,8 @@ export async function rentalAgreementPdf(
     y: y - sigH,
     width: sigW,
     height: sigH,
-    color: cSurface,
-    borderColor: cBorder,
+    color: cWhite,
+    borderColor: cWhite,
     borderWidth: 0.9,
   });
 
@@ -1162,7 +1153,7 @@ export async function rentalAgreementPdf(
     width: badgeW,
     height: badgeH,
     color: rgb(0.93, 0.96, 1.0),
-    borderColor: cNavy,
+    borderColor: cWhite,
     borderWidth: 0.9,
   });
 
@@ -1247,7 +1238,7 @@ export async function rentalAgreementPdf(
     width: sigW,
     height: sigH,
     color: cWhite,
-    borderColor: cBorder,
+    borderColor: cWhite,
     borderWidth: 0.9,
   });
 
@@ -1298,7 +1289,7 @@ export async function rentalAgreementPdf(
   });
   drawText(
     p2,
-    `NIM/ID: ${order.nim || "-"}  |  ${order.fakultas || "Civitas Udayana"}`,
+    `NIM/ID: ${order.nim || "-"}  |  ${order.fakultas || "Penyewa"}`,
     {
       x: sigRightX + sigW / 2,
       y: y - 108,

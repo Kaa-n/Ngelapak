@@ -160,16 +160,7 @@ export function generateSPPLAHTML(booking: Booking): string {
     .kop-logo {
       width: 68px;
       height: 68px;
-      border: 2px solid #003466;
-      border-radius: 50%;
-      background: #003466;
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: bold;
-      font-size: 12pt;
-      letter-spacing: 1px;
+      object-fit: contain;
       margin-right: 18px;
       flex-shrink: 0;
     }
@@ -397,7 +388,7 @@ export function generateSPPLAHTML(booking: Booking): string {
   <div class="page">
     <!-- KOP SURAT RESMI -->
     <div class="kop-wrapper">
-      <div class="kop-logo">UNUD</div>
+      <img class="kop-logo" src="/udayana-logo.png" alt="Logo Universitas Udayana" />
       <div class="kop-text">
         <div class="kop-instansi">KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI</div>
         <div class="kop-univ">UNIVERSITAS UDAYANA</div>

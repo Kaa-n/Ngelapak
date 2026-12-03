@@ -81,6 +81,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     metodePembayaran: order.metode_pembayaran ?? "Midtrans / Transfer Bank",
     paidAt: order.verified_at,
     googleMapsUrl,
+    logoUrl: new URL("/udayana-logo.png", _request.url).toString(),
   });
 
   return new Response(new Uint8Array(pdf), {
