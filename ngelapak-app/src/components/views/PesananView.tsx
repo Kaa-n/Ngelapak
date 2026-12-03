@@ -9,6 +9,7 @@ import type { ToastMessage } from "@/lib/types";
 import type { SupabaseProfile } from "@/lib/supabase/auth";
 import { getSupabaseBookings } from "@/lib/supabase/bookings";
 import { getSupabaseReviewByBooking } from "@/lib/supabase/reviews";
+import { isBookingReviewable } from "@/lib/booking-review";
 import DetailPesananView from "./DetailPesananView";
 import ReviewModal from "@/components/booking/ReviewModal";
 
@@ -208,11 +209,7 @@ function BookingCard({
 }) {
   const badge = getStatusBadge(booking);
   const eligible = canCancelBooking(booking);
-  const isCompleted = getEffectiveStatus(booking) === "selesai";
-    booking.status !== "dibatalkan" &&
-    booking.statusVerifikasi === "disetujui" &&
-    Boolean(booking.paidAt) &&
-    (booking.metodePembayaran !== "midtrans" || booking.paymentStatus === "settlement");
+  const isCompleted = isBookingReviewable(booking, today());
 
   return (
     <article className="bg-white rounded-2xl border border-[#e2e7ff] hover:shadow-md transition-shadow flex flex-col">
@@ -619,6 +616,7 @@ export default function PesananView({
 
       {/* ── MODAL ULASAN ── */}
       <ReviewModal
+        key={reviewBooking ? `${reviewBooking.id}:${reviewsMap[reviewBooking.id]?.createdAt ?? "new"}` : "closed"}
         isOpen={Boolean(reviewBooking)}
         booking={reviewBooking}
         existingReview={reviewBooking ? reviewsMap[reviewBooking.id] : null}

@@ -13,7 +13,7 @@ import {
   buildDefaultCaption,
 } from "@/lib/mock-data";
 import { canEditProductCaption, readProductCaption, saveProductCaption } from "@/lib/demo-store";
-import { createClient } from "@/lib/supabase/client";
+import { resolveProductCaption, selectProductSchedule } from "@/lib/operational-schedule";
 
 export interface ActiveStallsSectionProps {
   /**
@@ -171,11 +171,13 @@ function PaginationBar({
 
 // ─── Tombol Bagikan untuk modal deskripsi produk ───────────────────────────
 
-function ShareProductButton({ spot, penjualNama }: { spot: Spot; penjualNama: string }) {
+function ShareProductButton({ spot, penjualNama, scheduleId }: { spot: Spot; penjualNama: string; scheduleId?: string }) {
   const [copied, setCopied] = React.useState(false);
 
   async function handleShare() {
-    const url = `${window.location.origin}/?produk=${encodeURIComponent(spot.kode)}`;
+    const params = new URLSearchParams({ produk: spot.kode });
+    if (scheduleId) params.set("jadwal", scheduleId);
+    const url = `${window.location.origin}/?${params.toString()}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: `${penjualNama} – Deskripsi Produk`, url });
@@ -237,57 +239,42 @@ export default function ActiveStallsSection({
   const pathname = usePathname();
 
   const [selectedProductSpot, setSelectedProductSpot] = useState<Spot | null>(null);
+  const [selectedProductSchedule, setSelectedProductSchedule] = useState<JadwalOperasionalItem | null>(null);
   const [captionDraft, setCaptionDraft] = useState("");
   const [captionNote, setCaptionNote] = useState("");
   const [isEditing, setIsEditing] = useState(false);
-  const openedCaptionSpotId = useRef<string | null>(null);
   // Guard agar useEffect ?produk= tidak memicu loop saat openProduct memanggil router.replace
-  const urlOpenedKode = useRef<string | null>(null);
+  const urlOpenedProductKey = useRef<string | null>(null);
 
-  function openProduct(spot: Spot) {
-    openedCaptionSpotId.current = spot.id;
+  function openProduct(spot: Spot, requestedScheduleId?: string) {
+    const schedule = selectProductSchedule(spot.jadwalOperasional ?? [], requestedScheduleId);
+    setSelectedProductSchedule(schedule);
     setSelectedProductSpot(spot);
-    const activeSchedule = spot.jadwalOperasional?.find((item) => item.status === "Active");
-    const saved = readProductCaption(spot.id);
-    // Caption dari booking aktif di Supabase selalu diprioritaskan. Penyimpanan
-    // browser hanya dipakai saat mode demo tidak terhubung ke Supabase.
-    setCaptionDraft(activeSchedule?.productCaption || saved || buildDefaultCaption(spot));
+    setCaptionDraft(resolveProductCaption(
+      schedule,
+      (scheduleId) => readProductCaption(spot.id, scheduleId),
+      buildDefaultCaption(spot),
+    ));
     setCaptionNote("");
     setIsEditing(false);
 
     // Sync URL to support sharing
     const params = new URLSearchParams(searchParams.toString());
     params.set("produk", spot.kode);
+    if (schedule) params.set("jadwal", schedule.id);
+    else params.delete("jadwal");
+    urlOpenedProductKey.current = `${spot.kode}:${schedule?.id ?? ""}`;
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-
-    // Do not depend solely on the operational-schedule RPC: an already
-    // deployed database may still return its older response shape. Captions
-    // are public, so the current value can be read directly as a safe fallback.
-    void (async () => {
-      try {
-        const { data, error } = await createClient()
-          .from("product_captions")
-          .select("konten")
-          .eq("spot_id", spot.id)
-          .not("konten", "is", null)
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (!error && data?.konten && openedCaptionSpotId.current === spot.id) {
-          setCaptionDraft(data.konten);
-        }
-      } catch {
-        // Demo mode or an offline Supabase connection keeps the local fallback.
-      }
-    })();
   }
 
   function closeProduct() {
     setSelectedProductSpot(null);
-    openedCaptionSpotId.current = null;
+    setSelectedProductSchedule(null);
+    urlOpenedProductKey.current = null;
     // Remove produk param from URL
     const params = new URLSearchParams(searchParams.toString());
     params.delete("produk");
+    params.delete("jadwal");
     const newUrl = params.size > 0 ? `${pathname}?${params.toString()}` : pathname;
     router.replace(newUrl, { scroll: false });
   }
@@ -297,20 +284,22 @@ export default function ActiveStallsSection({
     const kode = searchParams.get("produk");
     if (!kode) {
       // Jika param hilang (misalnya user navigate back), tutup modal
-      if (urlOpenedKode.current && selectedProductSpot) {
+      if (urlOpenedProductKey.current && selectedProductSpot) {
         setSelectedProductSpot(null);
-        openedCaptionSpotId.current = null;
-        urlOpenedKode.current = null;
+        setSelectedProductSchedule(null);
+        urlOpenedProductKey.current = null;
       }
       return;
     }
-    // Jangan re-open jika kode sama (mencegah loop dari router.replace di openProduct)
-    if (urlOpenedKode.current === kode) return;
+    const requestedScheduleId = searchParams.get("jadwal") || undefined;
+    const requestedProductKey = `${kode}:${requestedScheduleId ?? ""}`;
+    if (urlOpenedProductKey.current === requestedProductKey) return;
     const allSpots = spots ?? [];
     const found = allSpots.find((s) => s.kode === kode);
     if (found) {
-      urlOpenedKode.current = kode;
-      openProduct(found);
+      // URL changes intentionally open a modal and initialize its local state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      openProduct(found, requestedScheduleId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, spots]);
@@ -318,8 +307,9 @@ export default function ActiveStallsSection({
   function saveCaption() {
     if (!selectedProductSpot) return;
     try {
-      saveProductCaption(selectedProductSpot.id, captionDraft);
-      setCaptionDraft(readProductCaption(selectedProductSpot.id));
+      const scheduleId = selectedProductSchedule?.id;
+      saveProductCaption(selectedProductSpot.id, captionDraft, scheduleId);
+      setCaptionDraft(readProductCaption(selectedProductSpot.id, scheduleId));
       setCaptionNote("Deskripsi tersimpan.");
       setIsEditing(false);
     } catch (error) {
@@ -329,14 +319,16 @@ export default function ActiveStallsSection({
 
   function cancelEdit() {
     if (!selectedProductSpot) return;
-    const saved = readProductCaption(selectedProductSpot.id);
-    const activeSchedule = selectedProductSpot.jadwalOperasional?.find((item) => item.status === "Active");
-    setCaptionDraft(activeSchedule?.productCaption || saved || buildDefaultCaption(selectedProductSpot));
+    setCaptionDraft(resolveProductCaption(
+      selectedProductSchedule,
+      (scheduleId) => readProductCaption(selectedProductSpot.id, scheduleId),
+      buildDefaultCaption(selectedProductSpot),
+    ));
     setCaptionNote("");
     setIsEditing(false);
   }
 
-  const allSpots = spots ?? [];
+  const allSpots = spots ?? MOCK_SPOTS;
 
   // 1. Filter stan aktif beroperasi hari ini
   const activeSpots = allSpots.filter((s) =>
@@ -567,19 +559,22 @@ export default function ActiveStallsSection({
         /* GRID KARTU LAPAK AKTIF */
         <div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
-            {paginatedActiveSpots.map((spot) => (
-              <div key={spot.id} className="relative group">
-                <SpotCard
-                  spot={spot}
-                  onViewDetail={onViewDetail}
-                  onViewProducts={openProduct}
-                  variant="home"
-                  initialTab="operasional"
-                  badgeText="Buka Hari Ini"
-                  badgeColor={{ bg: "bg-[#e2fced]", text: "text-[#003c27]" }}
-                />
-              </div>
-            ))}
+            {paginatedActiveSpots.map((spot) => {
+              const activeSchedule = spot.jadwalOperasional?.find((item) => item.status === "Active");
+              return (
+                <div key={spot.id} className="relative group">
+                  <SpotCard
+                    spot={spot}
+                    onViewDetail={onViewDetail}
+                    onViewProducts={() => openProduct(spot, activeSchedule?.id)}
+                    variant="home"
+                    initialTab="operasional"
+                    badgeText="Buka Hari Ini"
+                    badgeColor={{ bg: "bg-[#e2fced]", text: "text-[#003c27]" }}
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {/* Pagination Bar Lapak Sedang Beroperasi */}
@@ -740,7 +735,7 @@ export default function ActiveStallsSection({
                   <SpotCard
                     spot={spot}
                     onViewDetail={onViewDetail}
-                    onViewProducts={openProduct}
+                    onViewProducts={() => openProduct(spot, upcoming.id)}
                     variant="home"
                     initialTab="operasional"
                     scheduleDate={formatJadwalRange(
@@ -798,12 +793,9 @@ export default function ActiveStallsSection({
 
       {/* MODAL DOKUMEN INFORMASI & MENU LAPAK */}
       {selectedProductSpot && (() => {
-        const activeJadwal =
-          selectedProductSpot.jadwalOperasional?.find(
-            (j) => j.status === "Active"
-          ) || selectedProductSpot.jadwalOperasional?.[0];
-        const penjualNama = activeJadwal?.penjual || selectedProductSpot.nama;
-        const kategoriPenjual = activeJadwal?.kategori || "Wirausaha Kampus";
+        const penjualNama = selectedProductSchedule?.penjual || selectedProductSpot.nama;
+        const kategoriPenjual = selectedProductSchedule?.kategori || "Wirausaha Kampus";
+        const isUpcoming = selectedProductSchedule?.status === "Upcoming";
         return (
           <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <div className="w-full max-w-6xl max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl border border-[#e2e7ff] overflow-hidden">
@@ -827,7 +819,11 @@ export default function ActiveStallsSection({
 
                 <div className="flex items-center gap-1">
                   {/* Tombol Bagikan */}
-                  <ShareProductButton spot={selectedProductSpot} penjualNama={penjualNama} />
+                  <ShareProductButton
+                    spot={selectedProductSpot}
+                    penjualNama={penjualNama}
+                    scheduleId={selectedProductSchedule?.id}
+                  />
 
                   {/* Tombol Tutup */}
                   <button
@@ -854,9 +850,9 @@ export default function ActiveStallsSection({
                   {/* Kop Dokumen */}
                   <div className="pb-4 border-b border-[#e2e7ff]">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e2fced] text-[#003c27] text-[11px] font-bold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#005639]" />
-                        Stan Beroperasi Hari Ini
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${isUpcoming ? "bg-[#fff6ea] text-[#855300]" : "bg-[#e2fced] text-[#003c27]"}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${isUpcoming ? "bg-[#855300]" : "bg-[#005639]"}`} />
+                        {isUpcoming ? "Jadwal Operasional Mendatang" : "Stan Beroperasi Hari Ini"}
                       </span>
                       <span className="text-[11px] text-[#737781] font-mono">
                         Titik: {selectedProductSpot.kode} • {selectedProductSpot.zonaLabel}
@@ -875,7 +871,7 @@ export default function ActiveStallsSection({
                       <h5 className="text-xs font-bold uppercase tracking-wider text-[#003466]">
                         Deskripsi Produk
                       </h5>
-                      {canEditProductCaption(selectedProductSpot.id) && !isEditing && (
+                      {canEditProductCaption(selectedProductSpot.id) && !isUpcoming && !isEditing && (
                         <button
                           type="button"
                           onClick={() => setIsEditing(true)}
@@ -887,7 +883,7 @@ export default function ActiveStallsSection({
                       )}
                     </div>
 
-                    {isEditing && canEditProductCaption(selectedProductSpot.id) ? (
+                    {isEditing && canEditProductCaption(selectedProductSpot.id) && !isUpcoming ? (
                       <div className="space-y-3">
                         <textarea
                           value={captionDraft}

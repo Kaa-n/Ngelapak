@@ -24,7 +24,7 @@ export default function ProductCaptionEditor({ spotId, ownerId, useSupabase, onS
     let mounted = true;
     async function load() {
       if (!useSupabase) {
-        const saved = readProductCaption(spotId);
+        const saved = readProductCaption(spotId, ownerId);
         if (mounted) {
           setText(saved);
           setDraft(saved);
@@ -67,7 +67,7 @@ export default function ProductCaptionEditor({ spotId, ownerId, useSupabase, onS
         );
         if (error) throw error;
       } else {
-        saveProductCaption(spotId, konten);
+        saveProductCaption(spotId, konten, ownerId);
       }
       setText(konten);
       setDraft(konten);

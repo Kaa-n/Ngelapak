@@ -21,6 +21,7 @@ import { getSupabaseBookingDetail, refreshPayment, requestSupabaseCancellation, 
 import { getSupabaseReviewByBooking } from "@/lib/supabase/reviews";
 import { createClient } from "@/lib/supabase/client";
 import { cancellationDeadline, formatRentalTime, paymentLabel } from "@/lib/rental-policy";
+import { isBookingReviewable } from "@/lib/booking-review";
 import ProductCaptionEditor from "@/components/booking/ProductCaptionEditor";
 import MapComponent from "@/components/home/MapComponent";
 import ReviewModal from "@/components/booking/ReviewModal";
@@ -629,9 +630,7 @@ export default function DetailPesananView({
   const isPaid = isApproved && (isMidtrans ? currentBooking.paymentStatus === "settlement" : Boolean(currentBooking.paidAt));
   const canDownloadAgreement = isApproved && cancellationStatus !== "menunggu" && cancellationStatus !== "disetujui";
   const canContinuePayment = useSupabase && Date.parse(expiresAt ?? "") > now;
-  const isCompleted =
-    currentBooking.status === "selesai" ||
-    (currentBooking.statusVerifikasi === "disetujui" && today() > currentBooking.tanggalSelesai);
+  const isCompleted = isBookingReviewable(currentBooking, today());
 
   async function checkPayment() {
     setPaymentError("");
@@ -1222,6 +1221,7 @@ export default function DetailPesananView({
 
       {/* ── Modal Ulasan Lapak ── */}
       <ReviewModal
+        key={`${currentBooking.id}:${review?.createdAt ?? "new"}`}
         isOpen={isReviewModalOpen}
         booking={currentBooking}
         existingReview={review}

@@ -11,6 +11,7 @@ import {
   type TransactionStatus,
 } from "./mock-data";
 import type { DemoUser, Role } from "./types";
+import { isBookingReviewable } from "./booking-review";
 import {
   cancellationDeadline,
   CANCELLATION_WINDOW_MS,
@@ -328,8 +329,10 @@ function readProductMap(): Record<string, string> {
   }
 }
 
-export function readProductCaption(spotId: string) {
-  const text = readProductMap()[spotId];
+export function readProductCaption(spotId: string, ownerId?: string) {
+  const captionOwnerId = ownerId ?? currentUser()?.id;
+  if (!captionOwnerId) return "";
+  const text = readProductMap()[`${spotId}:${captionOwnerId}`];
   return typeof text === "string" ? text : "";
 }
 
@@ -345,7 +348,7 @@ export function canEditProductCaption(spotId: string) {
   );
 }
 
-export function saveProductCaption(spotId: string, text: string) {
+export function saveProductCaption(spotId: string, text: string, ownerId?: string) {
   const user = currentUser();
 
   if (user?.role !== "penyewa") {
@@ -357,7 +360,7 @@ export function saveProductCaption(spotId: string, text: string) {
   }
 
   const captions = readProductMap();
-  captions[spotId] = text.trim();
+  captions[`${spotId}:${ownerId ?? user.id}`] = text.trim();
 
   try {
     localStorage.setItem(PRODUCTS, JSON.stringify(captions));
@@ -778,6 +781,11 @@ export function saveDemoReview(reviewData: {
   rating: number;
   komentar: string;
 }): Review {
+  const booking = getAllDemoBookings().find((item) => item.id === reviewData.bookingId);
+  if (!booking || !isBookingReviewable(booking, today())) {
+    throw new Error("Ulasan hanya dapat diberikan untuk pesanan yang telah selesai.");
+  }
+
   const raw = read(REVIEWS);
   const stored: Review[] = raw ? JSON.parse(raw) : [];
   
